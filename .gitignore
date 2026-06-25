@@ -1,0 +1,21 @@
+node_modules
+dist
+dist-ssr
+*.local
+.claude
+
+# Capacitor native projects — Codemagic generates these on the Mac
+ios
+android
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+npm-debug.log*

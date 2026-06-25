@@ -1,0 +1,88 @@
+# Codemagic CI — builds the Pocket Reset iOS app on a cloud Mac and uploads the
+# .ipa to App Store Connect (you submit to the App Store manually from there).
+#
+# Place this file at the REPO ROOT (the folder with package.json + capacitor.config.json).
+#
+# One-time setup in the Codemagic web UI (https://codemagic.io):
+#   1. Connect this GitHub repo (github.com/LaurentiuNiculescu/pocket-reset).
+#   2. Reuse your existing App Store Connect API key integration "temporra-asc"
+#      (Team settings > Integrations) — the same key works for every app in your
+#      Apple account.
+#   3. The bundle id com.pocketreset is created automatically on the first build,
+#      or add it under Certificates, Identifiers & Profiles > Identifiers.
+#
+# Then push (or press "Start new build"). Codemagic signs, builds, and uploads.
+
+workflows:
+  ios-pocketreset:
+    name: Pocket Reset iOS (App Store)
+    instance_type: mac_mini_m2        # free-plan Mac instance
+    max_build_duration: 60
+    integrations:
+      app_store_connect: temporra-asc
+    environment:
+      node: 22
+      xcode: latest
+      vars:
+        BUNDLE_ID: "com.pocketreset"
+    scripts:
+      - name: Install dependencies
+        script: |
+          # The Windows-generated lockfile omits the Mac-specific Rollup binary
+          # (npm optional-deps bug). Regenerating it here pulls the right one.
+          rm -f package-lock.json
+          npm install
+
+      - name: Build web app
+        script: npm run build
+
+      - name: Generate the iOS platform if it doesn't exist yet
+        script: |
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+
+      - name: Sync web assets into the iOS shell
+        script: npx cap sync ios
+
+      - name: Initialise keychain
+        script: keychain initialize
+
+      - name: Fetch / create signing certificate + provisioning profile
+        script: |
+          if [ -n "$CERT_KEY" ]; then
+            printf '%s' "$CERT_KEY" > /tmp/pocketreset_cert_key.pem
+          else
+            openssl genrsa -out /tmp/pocketreset_cert_key.pem 2048
+          fi
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --certificate-key @file:/tmp/pocketreset_cert_key.pem \
+            --create
+
+      - name: Add certificate to keychain
+        script: keychain add-certificates
+
+      - name: Apply provisioning profiles to the project
+        script: xcode-project use-profiles
+
+      - name: Set build number
+        script: |
+          cd ios/App
+          agvtool new-version -all $BUILD_NUMBER
+
+      - name: Build signed .ipa
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

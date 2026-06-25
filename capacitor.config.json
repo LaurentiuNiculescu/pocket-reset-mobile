@@ -1,0 +1,17 @@
+{
+  "appId": "com.pocketreset",
+  "appName": "Pocket Reset",
+  "webDir": "dist",
+  "backgroundColor": "#0D1B2A",
+  "ios": {
+    "backgroundColor": "#0D1B2A",
+    "contentInset": "always"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#0D1B2A",
+      "launchShowDuration": 800,
+      "showSpinner": false
+    }
+  }
+}
